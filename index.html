@@ -1,0 +1,893 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>CI Pro Universe</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body {
+    width: 100%; height: 100%;
+    background: #1a1a1a;
+    overflow: hidden;
+    font-family: sans-serif;
+  }
+
+  /* ── Splash ── */
+  #splash {
+    position: fixed; inset: 0;
+    background: #111;
+    display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    z-index: 99999;
+  }
+  #splash h1 { color: #fff; font-size: clamp(20px,4vw,40px); margin-bottom: 8px; }
+  #splash p  { color: #aaa; font-size: clamp(12px,2vw,16px); margin-bottom: 36px; text-align:center; padding:0 20px; }
+  #splash .start-btn {
+    background: #e02020; color: #fff;
+    border: none; border-radius: 40px;
+    padding: 14px 44px; font-size: clamp(14px,2vw,20px);
+    cursor: pointer; letter-spacing: 1px;
+  }
+  #splash .start-btn:hover { background: #c01010; }
+
+  /* ── Rotate overlay ── */
+  #rotateOverlay {
+    position: fixed; inset: 0;
+    background: rgba(0,0,0,0.95);
+    display: none; flex-direction: column;
+    align-items: center; justify-content: center;
+    z-index: 88888;
+  }
+  #rotateOverlay.show { display: flex; }
+  #rotateOverlay .icon { font-size: 60px; animation: rot 2.5s ease-in-out infinite; }
+  #rotateOverlay p { color: #fff; font-size: 18px; margin-top: 20px; text-align: center; padding: 0 30px; }
+  @keyframes rot {
+    0%,100% { transform: rotate(0deg); }
+    40%,60% { transform: rotate(90deg); }
+  }
+
+  /* ── Toolbar ── */
+  #toolbar {
+    position: fixed; top: 0; left: 0; right: 0;
+    display: flex; align-items: center;
+    justify-content: space-between;
+    background: #2a2a2a;
+    padding: 8px 14px; gap: 10px;
+    z-index: 1000;
+    border-bottom: 1px solid #444;
+    flex-wrap: wrap;
+  }
+  .tb-group { display: flex; align-items: center; gap: 8px; }
+
+  #fsBtn {
+    background: #e02020; color: #fff; border: none;
+    border-radius: 6px; padding: 6px 12px;
+    font-size: 13px; cursor: pointer;
+  }
+  #fsBtn:hover { background: #c01010; }
+
+  /* ── Apple-Themed Typographic Marquee ── */
+  #quotesTicker {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0 16px;
+    overflow: hidden;
+    height: 32px;
+  }
+
+  #quotesInner {
+    font-size: 13px;
+    font-weight: 500;
+    letter-spacing: -0.01em;
+    color: #f5f5f7;
+    text-align: center;
+    opacity: 1;
+    transform: translateY(0);
+    transition: transform 0.6s cubic-bezier(0.25, 1, 0.5, 1), 
+                opacity 0.4s cubic-bezier(0.25, 1, 0.5, 1);
+    display: inline-block;
+  }
+
+  #quotesInner strong {
+    color: #ff9f0a;
+    font-weight: 600;
+  }
+
+  /* ── Search ── */
+  #searchWrap {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  #searchInput {
+    background: #333; color: #fff;
+    border: 1px solid #555; border-radius: 6px;
+    padding: 5px 10px; font-size: 13px;
+    width: 160px; outline: none;
+    transition: border 0.2s;
+  }
+  #searchInput:focus { border-color: #e02020; }
+  #searchInput::placeholder { color: #777; }
+
+  #searchBtn {
+    background: #444; color: #fff; border: none;
+    border-radius: 6px; padding: 6px 10px;
+    font-size: 13px; cursor: pointer; white-space: nowrap;
+  }
+  #searchBtn:hover { background: #666; }
+
+  #searchResults {
+    position: absolute;
+    top: calc(100% + 8px);
+    right: 0;
+    width: 340px;
+    background: #1e1e1e;
+    border: 1px solid #444;
+    border-radius: 8px;
+    max-height: 320px;
+    overflow-y: auto;
+    z-index: 9999;
+    display: none;
+    box-shadow: 0 8px 24px rgba(0,0,0,0.5);
+  }
+  #searchResults.show { display: block; }
+
+  .search-header {
+    padding: 8px 14px;
+    font-size: 11px;
+    color: #888;
+    border-bottom: 1px solid #333;
+    position: sticky; top: 0;
+    background: #1e1e1e;
+  }
+
+  .search-item {
+    padding: 10px 14px;
+    cursor: pointer;
+    border-bottom: 1px solid #2a2a2a;
+    transition: background 0.15s;
+  }
+  .search-item:hover { background: #2a2a2a; }
+  .search-item:last-child { border-bottom: none; }
+
+  .search-page {
+    font-size: 12px;
+    color: #e02020;
+    font-weight: bold;
+    margin-bottom: 3px;
+  }
+
+  .search-snippet {
+    font-size: 12px;
+    color: #ccc;
+    line-height: 1.4;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .search-snippet mark {
+    background: rgba(255,200,0,0.35);
+    color: #ffe066;
+    border-radius: 2px;
+    padding: 0 2px;
+  }
+
+  .search-scanning { padding: 14px; color: #888; font-size: 13px; text-align: center; }
+  .search-none { padding: 14px; color: #666; font-size: 13px; text-align: center; }
+
+  /* ── Canvas container ── */
+  #canvasContainer {
+    position: fixed;
+    top: 48px; left: 0; right: 0; bottom: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: #1a1a1a;
+    overflow: hidden;
+    touch-action: none; /* Required so browser doesn't block custom pinch/pan */
+  }
+
+  #pageWrapper {
+    position: relative;
+    display: inline-block;
+    box-shadow: 0 4px 24px rgba(0,0,0,0.6);
+    transform-origin: center center;
+    will-change: transform;
+  }
+
+  #pageWrapper.smooth-reset {
+    transition: transform 0.25s cubic-bezier(0.25, 1, 0.5, 1);
+  }
+
+  #pdfCanvas { display: block; background: #fff; }
+
+  #annotationLayer {
+    position: absolute;
+    top: 0; left: 0;
+    overflow: hidden;
+    pointer-events: none;
+  }
+  #annotationLayer section { position: absolute; pointer-events: all; }
+  #annotationLayer .linkAnnotation > a {
+    position: absolute; inset: 0; display: block; cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  #loadingBar {
+    position: fixed; top: 0; left: 0;
+    height: 3px; background: #e02020;
+    transition: width 0.1s ease-out; z-index: 99998; width: 0%;
+  }
+  #loadingMsg { color: #888; font-size: 14px; text-align: center; line-height: 1.5; }
+</style>
+</head>
+<body>
+
+<div id="loadingBar"></div>
+
+<div id="splash">
+  <h1>CI Pro Universe</h1>
+  <p>Please view in landscape for the best experience</p>
+  <button class="start-btn" onclick="startPresentation()">▶ Tap to Start</button>
+</div>
+
+<div id="rotateOverlay">
+  <div class="icon">🔄</div>
+  <p>Please rotate your device to <strong>landscape</strong> to continue</p>
+</div>
+
+<div id="toolbar">
+  <div class="tb-group">
+    <button onclick="window.location.href='./dashboard'" 
+            style="
+              background: transparent; 
+              color: #f5f5f7; 
+              border: 1px solid rgba(245, 245, 247, 0.35); 
+              border-radius: 6px; 
+              padding: 5px 14px; 
+              font-size: 13px; 
+              font-weight: 500; 
+              cursor: pointer; 
+              letter-spacing: -0.01em;
+              transition: all 0.2s ease;
+            "
+            onmouseenter="this.style.borderColor='#f5f5f7'; this.style.background='rgba(255,255,255,0.05)';"
+            onmouseleave="this.style.borderColor='rgba(245, 245, 247, 0.35)'; this.style.background='transparent';">
+       ✕ Close
+    </button>
+  </div>
+ 
+  <div id="quotesTicker">
+    <span id="quotesInner"></span>
+  </div>
+
+  <div class="tb-group" id="searchWrap">
+    <input type="text" id="searchInput" placeholder="🔍 Search PDF..."
+           onkeydown="if(event.key==='Enter') startSearch()">
+    <button id="searchBtn" onclick="startSearch()">Search</button>
+    <div id="searchResults"></div>
+  </div>
+
+  <button id="fsBtn" onclick="toggleFS()">⛶ Fullscreen</button>
+</div>
+
+<div id="canvasContainer">
+  <div id="pageWrapper">
+    <canvas id="pdfCanvas"></canvas>
+    <div id="annotationLayer"></div>
+  </div>
+  
+  <div id="loadingMsg">
+    <div style="font-size: 16px; font-weight: 500; color: #f5f5f7; letter-spacing: -0.01em; margin-bottom: 6px;">
+      Preparing CI Pro Universe Presentation Kit
+    </div>
+    <div id="streamMetrics" style="font-size: 13px; color: #86868b; letter-spacing: 0.02em;">
+      Connecting to secure stream...
+    </div>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.43.0/dist/umd/supabase.js"></script>
+
+<script>
+  // Set worker path synchronously to avoid race conditions
+  pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+
+  // ── LOCAL STORAGE & CLOUD PORTAL VERIFICATION CONFIGURATION ──
+  const STORAGE_CONFIG = {
+    file: "./pdf/cipro_08Jun2026.pdf"
+  };
+
+  const supabaseVerify = window.supabase.createClient(
+    "https://qotxxqwikxpsjnjddoqm.supabase.co", 
+    "sb_publishable_xpWOcimLjRbH2dbeRdoBSg_XddyOqYU"
+  );
+
+  let pdfDoc    = null;
+  let pageNum   = 1;
+  let pageCount = 0;
+  let rendering = false;
+  const zoomMode = 'page-fit';
+
+  const canvas          = document.getElementById('pdfCanvas');
+  const ctx             = canvas.getContext('2d');
+  const annLayer        = document.getElementById('annotationLayer');
+  const loadingMsg      = document.getElementById('loadingMsg');
+  const canvasContainer = document.getElementById('canvasContainer');
+  const pageWrapper     = document.getElementById('pageWrapper');
+
+  // 🛡️ STEP 1: IMMEDIATE THREAD-SAFE INLINE ACCESS GUARD
+  (async function checkSessionImmediately() {
+    try {
+      const { data: { session }, error } = await supabaseVerify.auth.getSession();
+      if (error || !session) {
+        alert("Access Denied: Please log into the portal first.");
+        window.location.href = "./login";
+        return;
+      }
+    } catch(authErr) {
+      window.location.href = "./login";
+    }
+  })();
+
+  // ── Splash & Security Handling ──
+  async function startPresentation() {
+    try {
+      const { data: { session } } = await supabaseVerify.auth.getSession();
+      if (!session) {
+        window.location.href = "./login";
+        return;
+      }
+    } catch (e) {
+      window.location.href = "./login";
+      return;
+    }
+
+    document.getElementById('splash').style.display = 'none';
+    
+    try {
+      const el = document.documentElement;
+      const rfs = el.requestFullscreen || el.webkitRequestFullscreen || el.mozRequestFullScreen;
+      if (rfs) rfs.call(el).catch(() => console.log("Fullscreen deferred"));
+      
+      if (screen.orientation && screen.orientation.lock) {
+        screen.orientation.lock('landscape').catch((e) => console.log("Orientation lock deferred:", e.message));
+      }
+    } catch (err) {
+      console.warn("Device layout shortcuts skipped:", err.message);
+    }
+    
+    checkOrientation();
+    loadPDF();
+  }
+
+  // ── Stream Local Protected PDF Asset ──
+  async function loadPDF() {
+    const bar = document.getElementById('loadingBar');
+    bar.style.width = '10%';
+    loadingMsg.innerHTML = 'Connecting to agency asset stream...';
+    
+    try {
+      const response = await fetch(STORAGE_CONFIG.file);
+      if (!response.ok) {
+        throw new Error(`Asset pipeline connection drop: ${response.status}`);
+      }
+
+      const reader = response.body.getReader();
+      const contentLength = +response.headers.get('Content-Length') || 18874368; 
+      
+      let receivedLength = 0;
+      let chunks = [];
+      
+      while(true) {
+        const {done, value} = await reader.read();
+        if (done) break;
+        
+        chunks.push(value);
+        receivedLength += value.length;
+        
+        let pct = Math.floor((receivedLength / contentLength) * 90);
+        const totalProgress = 10 + pct;
+
+        bar.style.width = totalProgress + '%';
+        loadingMsg.innerHTML = `Loading Assets &bull; <strong>${totalProgress}%</strong>`;
+      } 
+
+      const allChunks = new Uint8Array(receivedLength);
+      let position = 0;
+      for(let chunk of chunks) {
+        allChunks.set(chunk, position);
+        position += chunk.length;
+      }
+
+      pdfjsLib.getDocument({ data: allChunks }).promise.then(pdf => {
+        pdfDoc    = pdf;
+        pageCount = pdf.numPages;
+        bar.style.width = '100%';
+        setTimeout(() => { bar.style.width = '0%'; }, 400);
+        loadingMsg.style.display = 'none';
+        renderPage(pageNum);
+      }).catch(err => {
+        console.error("PDF engine extraction fault:", err);
+        loadingMsg.innerHTML = '⚠️ Engine Parse Error:<br>' + err.message;
+      });
+
+    } catch (storageErr) {
+      console.error("Asset tracking pipeline error:", storageErr);
+      loadingMsg.innerHTML = '⚠️ Presentation File Not Found.<br><small>Verify cipro_08Jun2026.pdf is checked directly inside your /pdf folder matching this exact filename.</small>';
+    }
+  }
+
+  function getScale(viewport) {
+    const availW = canvasContainer.clientWidth  - 24;
+    const availH = canvasContainer.clientHeight - 24;
+    if (zoomMode === 'page-fit')   return Math.min(availW / viewport.width, availH / viewport.height);
+    if (zoomMode === 'page-width') return availW / viewport.width;
+    return parseFloat(zoomMode);
+  }
+
+  function renderPage(num) {
+    if (!pdfDoc || rendering) return;
+    rendering = true;
+
+    pdfDoc.getPage(num).then(page => {
+      // Use at least 2.5x pixel density so zoomed-in text remains sharp
+      const dpr      = Math.min(window.devicePixelRatio || 1, 3);
+      const QUALITY  = Math.max(dpr, 2.5);
+      const base     = page.getViewport({ scale: 1.0 });
+      const scale    = getScale(base);
+      const viewport = page.getViewport({ scale: scale * QUALITY });
+
+      canvas.width  = viewport.width;
+      canvas.height = viewport.height;
+      canvas.style.width  = (viewport.width  / QUALITY) + 'px';
+      canvas.style.height = (viewport.height / QUALITY) + 'px';
+
+      page.render({ canvasContext: ctx, viewport }).promise.then(() => {
+        rendering = false;
+        updateUI();
+        buildAnnotationLayer(page, viewport, QUALITY);
+      });
+    });
+  }
+
+  function buildAnnotationLayer(page, viewport, dpr) {
+    dpr = dpr || 2.5;
+    annLayer.innerHTML = '';
+    annLayer.style.width  = (viewport.width  / dpr) + 'px';
+    annLayer.style.height = (viewport.height / dpr) + 'px';
+
+    page.getAnnotations({ intent: 'display' }).then(annotations => {
+      annotations.forEach(ann => {
+        if (ann.subtype !== 'Link') return;
+
+        const rect = pdfjsLib.Util.normalizeRect(ann.rect);
+        const p1   = pdfjsLib.Util.applyTransform([rect[0], rect[1]], viewport.transform);
+        const p2   = pdfjsLib.Util.applyTransform([rect[2], rect[3]], viewport.transform);
+
+        const left   = Math.min(p1[0], p2[0]) / dpr;
+        const top    = Math.min(p1[1], p2[1]) / dpr;
+        const width  = Math.abs(p2[0] - p1[0]) / dpr;
+        const height = Math.abs(p2[1] - p1[1]) / dpr;
+
+        const section       = document.createElement('section');
+        section.className   = 'linkAnnotation';
+        section.style.left  = left   + 'px';
+        section.style.top   = top    + 'px';
+        section.style.width  = width  + 'px';
+        section.style.height = height + 'px';
+
+        const a = document.createElement('a');
+
+        if (ann.url) {
+          a.href   = ann.url;
+          a.target = '_blank';
+          a.rel    = 'noopener noreferrer';
+        } else if (ann.dest) {
+          a.href = 'javascript:void(0)';
+          const dest = ann.dest;
+          a.addEventListener('click', e => {
+            e.preventDefault(); e.stopPropagation();
+            if (wasDragged) return; // Ignore accidental tap at end of a pan drag
+            resolveAndNavigate(dest);
+          });
+        } else if (ann.action) {
+          a.href = 'javascript:void(0)';
+          const action = ann.action;
+          a.addEventListener('click', e => {
+            e.preventDefault(); e.stopPropagation();
+            if (wasDragged) return;
+            handleNamedAction(action);
+          });
+        } else {
+          return;
+        }
+
+        section.appendChild(a);
+        annLayer.appendChild(section);
+      });
+    });
+  }
+
+  function resolveAndNavigate(dest) {
+    if (typeof dest === 'string') {
+      pdfDoc.getDestination(dest).then(destArray => {
+        if (destArray) resolveDestArray(destArray);
+      }).catch(console.error);
+    } else if (Array.isArray(dest)) {
+      resolveDestArray(dest);
+    }
+  }
+
+  function resolveDestArray(destArray) {
+    const ref = destArray[0];
+    if (ref && typeof ref === 'object' && ref.num !== undefined) {
+      pdfDoc.getPageIndex(ref).then(idx => goToPage(idx + 1)).catch(console.error);
+    } else if (typeof ref === 'number') {
+      goToPage(ref + 1);
+    }
+  }
+
+  function handleNamedAction(action) {
+    const type = typeof action === 'string' ? action : (action.type || '');
+    if (type === 'NextPage')  changePage(1);
+    if (type === 'PrevPage')  changePage(-1);
+    if (type === 'FirstPage') goToPage(1);
+    if (type === 'LastPage')  goToPage(pageCount);
+  }
+
+  function changePage(delta) { goToPage(pageNum + delta); }
+
+  function goToPage(num) {
+    if (!pdfDoc) return;
+    num = Math.max(1, Math.min(num, pageCount));
+    pageNum = num;
+    resetZoom(false); // Reset zoom cleanly when switching slides
+    renderPage(num);
+  }
+
+  function updateUI() {}
+
+  // ── Touch Pinch-to-Zoom, Panning & Double-Tap Reset ──
+  let zoomScale      = 1;
+  let panX           = 0;
+  let panY           = 0;
+  const MIN_ZOOM     = 1;
+  const MAX_ZOOM     = 4;
+
+  let isPinching     = false;
+  let isPanning      = false;
+  let wasDragged     = false;
+  let startDist      = 0;
+  let startScale     = 1;
+  let startPanX      = 0;
+  let startPanY      = 0;
+  let startTouchX    = 0;
+  let startTouchY    = 0;
+  let lastTapTime    = 0;
+  let lastTapX       = 0;
+  let lastTapY       = 0;
+
+  function clampPan() {
+    if (zoomScale <= 1) {
+      panX = 0;
+      panY = 0;
+      return;
+    }
+    const baseW = pageWrapper.offsetWidth;
+    const baseH = pageWrapper.offsetHeight;
+    const viewW = canvasContainer.clientWidth;
+    const viewH = canvasContainer.clientHeight;
+
+    const maxPanX = Math.max(0, (baseW * zoomScale - viewW) / 2 + 24);
+    const maxPanY = Math.max(0, (baseH * zoomScale - viewH) / 2 + 24);
+
+    panX = Math.max(-maxPanX, Math.min(maxPanX, panX));
+    panY = Math.max(-maxPanY, Math.min(maxPanY, panY));
+  }
+
+  function applyTransform(animate = false) {
+    if (animate) {
+      pageWrapper.classList.add('smooth-reset');
+    } else {
+      pageWrapper.classList.remove('smooth-reset');
+    }
+    clampPan();
+    pageWrapper.style.transform = `translate3d(${panX}px, ${panY}px, 0) scale(${zoomScale})`;
+  }
+
+  function resetZoom(animate = true) {
+    zoomScale = 1;
+    panX = 0;
+    panY = 0;
+    applyTransform(animate);
+  }
+
+  function getTouchDistance(t1, t2) {
+    return Math.hypot(t2.clientX - t1.clientX, t2.clientY - t1.clientY);
+  }
+
+  function getTouchMidpoint(t1, t2) {
+    const rect = canvasContainer.getBoundingClientRect();
+    return {
+      x: (t1.clientX + t2.clientX) / 2 - (rect.left + rect.width / 2),
+      y: (t1.clientY + t2.clientY) / 2 - (rect.top + rect.height / 2)
+    };
+  }
+
+  canvasContainer.addEventListener('touchstart', (e) => {
+    if (e.touches.length === 2) {
+      isPinching  = true;
+      isPanning   = false;
+      wasDragged  = true;
+      startDist   = getTouchDistance(e.touches[0], e.touches[1]);
+      startScale  = zoomScale;
+      startPanX   = panX;
+      startPanY   = panY;
+      const mid   = getTouchMidpoint(e.touches[0], e.touches[1]);
+      startTouchX = mid.x;
+      startTouchY = mid.y;
+    } else if (e.touches.length === 1) {
+      wasDragged  = false;
+      startTouchX = e.touches[0].clientX;
+      startTouchY = e.touches[0].clientY;
+      startPanX   = panX;
+      startPanY   = panY;
+      if (zoomScale > 1) {
+        isPanning = true;
+      }
+    }
+  }, { passive: true });
+
+  canvasContainer.addEventListener('touchmove', (e) => {
+    if (isPinching && e.touches.length === 2) {
+      e.preventDefault();
+      const dist     = getTouchDistance(e.touches[0], e.touches[1]);
+      const mid      = getTouchMidpoint(e.touches[0], e.touches[1]);
+      const newScale = Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, startScale * (dist / startDist)));
+      const ratio    = newScale / startScale;
+
+      // Keep focal point anchored between fingers while pinching & panning simultaneously
+      panX = mid.x - (startTouchX - startPanX) * ratio;
+      panY = mid.y - (startTouchY - startPanY) * ratio;
+      zoomScale = newScale;
+      applyTransform(false);
+    } else if (isPanning && e.touches.length === 1 && zoomScale > 1) {
+      const dx = e.touches[0].clientX - startTouchX;
+      const dy = e.touches[0].clientY - startTouchY;
+      if (Math.hypot(dx, dy) > 6) {
+        wasDragged = true;
+        e.preventDefault();
+        panX = startPanX + dx;
+        panY = startPanY + dy;
+        applyTransform(false);
+      }
+    }
+  }, { passive: false });
+
+  canvasContainer.addEventListener('touchend', (e) => {
+    if (isPinching && e.touches.length < 2) {
+      isPinching = false;
+      if (zoomScale <= 1.05) {
+        resetZoom(true);
+      } else if (e.touches.length === 1) {
+        // Transition smoothly to 1-finger pan if one finger remains on screen
+        isPanning   = true;
+        startTouchX = e.touches[0].clientX;
+        startTouchY = e.touches[0].clientY;
+        startPanX   = panX;
+        startPanY   = panY;
+      }
+      return;
+    }
+
+    if (e.touches.length === 0) {
+      isPanning = false;
+
+      // Detect Double-Tap to Reset (or zoom to 2.2x if at 1x)
+      if (!wasDragged && e.changedTouches.length === 1) {
+        const now  = Date.now();
+        const tapX = e.changedTouches[0].clientX;
+        const tapY = e.changedTouches[0].clientY;
+        const dist = Math.hypot(tapX - lastTapX, tapY - lastTapY);
+
+        if (now - lastTapTime < 300 && dist < 35) {
+          e.preventDefault();
+          if (zoomScale > 1.05) {
+            resetZoom(true);
+          } else {
+            const rect  = canvasContainer.getBoundingClientRect();
+            const focalX = tapX - (rect.left + rect.width / 2);
+            const focalY = tapY - (rect.top + rect.height / 2);
+            zoomScale = 2.2;
+            panX = -focalX * (zoomScale - 1);
+            panY = -focalY * (zoomScale - 1);
+            applyTransform(true);
+          }
+          lastTapTime = 0;
+          return;
+        }
+        lastTapTime = now;
+        lastTapX    = tapX;
+        lastTapY    = tapY;
+      }
+
+      // Clear drag flag right after click events finish bubbling
+      setTimeout(() => { wasDragged = false; }, 50);
+    }
+  });
+
+  // ── Fullscreen & Orientation ──
+  function toggleFS() {
+    if (!document.fullscreenElement && !document.webkitFullscreenElement) {
+      const el = document.documentElement;
+      (el.requestFullscreen || el.webkitRequestFullscreen || el.mozRequestFullScreen).call(el).catch(() => {});
+    } else {
+      (document.exitFullscreen || document.webkitExitFullscreen).call(document).catch(() => {});
+    }
+  }
+  
+  const syncFsBtn = () => {
+    document.getElementById('fsBtn').textContent =
+      (document.fullscreenElement || document.webkitFullscreenElement) ? '✕ Exit Fullscreen' : '⛶ Fullscreen';
+    setTimeout(() => { resetZoom(false); renderPage(pageNum); }, 300);
+  };
+  document.addEventListener('fullscreenchange', syncFsBtn);
+  document.addEventListener('webkitfullscreenchange', syncFsBtn);
+
+  function checkOrientation() {
+    const o = document.getElementById('rotateOverlay');
+    window.innerHeight > window.innerWidth ? o.classList.add('show') : o.classList.remove('show');
+  }
+  window.addEventListener('resize', () => {
+    checkOrientation();
+    if (pdfDoc) {
+      resetZoom(false);
+      renderPage(pageNum);
+    }
+  });
+  window.addEventListener('orientationchange', () => setTimeout(checkOrientation, 300));
+
+  // ── Quotes System ──
+  const QUOTES = [
+    "<strong>90%</strong> of Malaysians are underinsured — LIAM 2020",
+    "Critical Illness can strike anyone, at any age, at any time.",
+    "Medical Card pays the hospital. <strong>CI Insurance pays YOU.</strong>",
+    "After treatment, the most important thing is how we live on.",
+    "A lump sum CI payout gives you freedom to focus on <strong>recovery</strong>.",
+    "<strong>48</strong> covered critical illnesses — comprehensive protection.",
+    "Cancer, Heart Attack, Stroke — the top 3 claims in Malaysia.",
+    "Don't wait until it's too late — protect your future today.",
+    "<strong>CI Pro:</strong> Beyond Critical Cover, beyond ordinary insurance.",
+    "Your medical card covers hospitalisation. Who covers the rest?"
+  ];
+
+  let quoteIndex = 0;
+  const el = document.getElementById('quotesInner');
+  if (el) el.innerHTML = QUOTES[0];
+
+  function rotateQuote() {
+    if (!el) return;
+    el.style.transition = 'transform 0.5s cubic-bezier(0.4, 0, 1, 1), opacity 0.4s ease-in';
+    el.style.transform = 'translateY(-20px)';
+    el.style.opacity = '0';
+    
+    setTimeout(() => {
+      quoteIndex = (quoteIndex + 1) % QUOTES.length;
+      el.innerHTML = QUOTES[quoteIndex];
+      el.style.transition = 'none';
+      el.style.transform = 'translateY(20px)';
+      
+      requestAnimationFrame(() => {
+        el.style.transition = 'transform 0.6s cubic-bezier(0.25, 1, 0.5, 1), opacity 0.5s ease-out';
+        el.style.transform = 'translateY(0)';
+        el.style.opacity = '1';
+      });
+    }, 500);
+  }
+  setInterval(rotateQuote, 6000);
+
+  // ── Search System ──
+  let textCache  = {};
+  let isScanning = false;
+
+  async function startSearch() {
+    const query = document.getElementById('searchInput').value.trim();
+    if (!query || !pdfDoc) return;
+
+    const resultsDiv = document.getElementById('searchResults');
+    resultsDiv.innerHTML = '<div class="search-scanning">⏳ Scanning all ' + pageCount + ' pages...</div>';
+    resultsDiv.classList.add('show');
+
+    if (isScanning) return;
+    isScanning = true;
+
+    const results = [];
+    const lowerQuery = query.toLowerCase();
+
+    for (let p = 1; p <= pageCount; p++) {
+      if (!textCache[p]) {
+        const page    = await pdfDoc.getPage(p);
+        const content = await page.getTextContent();
+        textCache[p]  = content.items.map(i => i.str).join(' ');
+      }
+
+      const text      = textCache[p];
+      const lowerText = text.toLowerCase();
+      const idx       = lowerText.indexOf(lowerQuery);
+
+      if (idx !== -1) {
+        const start   = Math.max(0, idx - 40);
+        const end     = Math.min(text.length, idx + query.length + 60);
+        let snippet   = text.slice(start, end).trim();
+
+        const matchIdx  = snippet.toLowerCase().indexOf(lowerQuery);
+        if (matchIdx !== -1) {
+          snippet =
+            escapeHtml(snippet.slice(0, matchIdx)) +
+            '<mark>' + escapeHtml(snippet.slice(matchIdx, matchIdx + query.length)) + '</mark>' +
+            escapeHtml(snippet.slice(matchIdx + query.length));
+        }
+
+        results.push({ page: p, snippet });
+      }
+
+      if (p % 20 === 0) {
+        resultsDiv.innerHTML = '<div class="search-scanning">⏳ Scanning page ' + p + ' / ' + pageCount + '...</div>';
+      }
+    }
+
+    isScanning = false;
+    renderSearchResults(results, query);
+  }
+
+  function renderSearchResults(results, query) {
+    const resultsDiv = document.getElementById('searchResults');
+    if (results.length === 0) {
+      resultsDiv.innerHTML = '<div class="search-none">No results found for "<strong>' + escapeHtml(query) + '</strong>"</div>';
+      return;
+    }
+
+    let html = '<div class="search-header">Found ' + results.length + ' page' + (results.length > 1 ? 's' : '') + ' matching "<strong>' + escapeHtml(query) + '</strong>"</div>';
+
+    results.forEach(r => {
+      html += '<div class="search-item" onclick="jumpToSearchResult(' + r.page + ')">' +
+        '<div class="search-page">Page ' + r.page + '</div>' +
+        '<div class="search-snippet">...' + r.snippet + '...</div>' +
+        '</div>';
+    });
+
+    resultsDiv.innerHTML = html;
+  }
+
+  function jumpToSearchResult(page) {
+    goToPage(page);
+    document.getElementById('searchResults').classList.remove('show');
+    document.getElementById('searchInput').value = '';
+  }
+
+  function escapeHtml(str) {
+    return str
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+
+  document.addEventListener('click', e => {
+    const wrap = document.getElementById('searchWrap');
+    if (wrap && !wrap.contains(e.target)) {
+      document.getElementById('searchResults').classList.remove('show');
+    }
+  });
+</script>
+</body>
+</html>
