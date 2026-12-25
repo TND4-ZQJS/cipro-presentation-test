@@ -125,7 +125,7 @@
   #searchResults {
     position: absolute;
     top: calc(100% + 8px);
-    right: 0;
+    left: 0;
     width: 340px;
     background: #1e1e1e;
     border: 1px solid #444;
@@ -185,25 +185,18 @@
   /* ── Canvas container ── */
   #canvasContainer {
     position: fixed;
-    top: 48px; left: 0; right: 0; bottom: 0;
+    top: 45px; left: 0; right: 0; bottom: 0;
     display: flex;
     align-items: center;
     justify-content: center;
     background: #1a1a1a;
     overflow: hidden;
-    touch-action: none;
   }
 
   #pageWrapper {
     position: relative;
     display: inline-block;
     box-shadow: 0 4px 24px rgba(0,0,0,0.6);
-    transform-origin: center center;
-    will-change: transform;
-  }
-
-  #pageWrapper.smooth-reset {
-    transition: transform 0.25s cubic-bezier(0.25, 1, 0.5, 1);
   }
 
   #pdfCanvas { display: block; background: #fff; }
@@ -215,10 +208,7 @@
     pointer-events: none;
   }
   #annotationLayer section { position: absolute; pointer-events: all; }
-  #annotationLayer .linkAnnotation > a {
-    position: absolute; inset: 0; display: block; cursor: pointer;
-    -webkit-tap-highlight-color: transparent;
-  }
+  #annotationLayer .linkAnnotation > a { position: absolute; inset: 0; display: block; cursor: pointer; }
 
   #loadingBar {
     position: fixed; top: 0; left: 0;
@@ -298,25 +288,15 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.43.0/dist/umd/supabase.js"></script>
 
 <script>
-  // ── ENVIRONMENT TOGGLE ──
-  // Set to true for GitHub Pages testing (bypasses Supabase login check).
-  // Set to false before deploying live to cipro.my.
-  const DEV_MODE = true;
-
-  // Set worker path synchronously to avoid race conditions
-  pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
-
   // ── LOCAL STORAGE & CLOUD PORTAL VERIFICATION CONFIGURATION ──
   const STORAGE_CONFIG = {
-    file: "./cipro_08Jun2026.pdf"
+    file: "./pdf/cipro_08Jun2026.pdf"
   };
 
-  const supabaseVerify = !DEV_MODE && window.supabase
-    ? window.supabase.createClient(
-        "https://qotxxqwikxpsjnjddoqm.supabase.co",
-        "sb_publishable_xpWOcimLjRbH2dbeRdoBSg_XddyOqYU"
-      )
-    : null;
+  const supabaseVerify = window.supabase.createClient(
+    "https://qotxxqwikxpsjnjddoqm.supabase.co", 
+    "sb_publishable_xpWOcimLjRbH2dbeRdoBSg_XddyOqYU"
+  );
 
   let pdfDoc    = null;
   let pageNum   = 1;
@@ -324,26 +304,26 @@
   let rendering = false;
   const zoomMode = 'page-fit';
 
-  const canvas          = document.getElementById('pdfCanvas');
-  const ctx             = canvas.getContext('2d');
-  const annLayer        = document.getElementById('annotationLayer');
-  const loadingMsg      = document.getElementById('loadingMsg');
-  const canvasContainer = document.getElementById('canvasContainer');
-  const pageWrapper     = document.getElementById('pageWrapper');
+  const canvas     = document.getElementById('pdfCanvas');
+  const ctx        = canvas.getContext('2d');
+  const annLayer   = document.getElementById('annotationLayer');
+  const loadingMsg = document.getElementById('loadingMsg');
 
   // 🛡️ STEP 1: IMMEDIATE THREAD-SAFE INLINE ACCESS GUARD
+  // Runs instantly upon arrival to protect the browser timeline before scripts block execution.
   (async function checkSessionImmediately() {
-    if (DEV_MODE) {
-      console.warn("DEV_MODE is ON: Supabase authentication check bypassed.");
-      return;
-    }
     try {
       const { data: { session }, error } = await supabaseVerify.auth.getSession();
+      
+      // If no valid credentials match the storage engine, abort completely and drop back to login
       if (error || !session) {
         alert("Access Denied: Please log into the portal first.");
         window.location.href = "./login";
         return;
       }
+      
+      // Verification locked in successfully! Mount workers safely in background
+      pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
     } catch(authErr) {
       window.location.href = "./login";
     }
@@ -351,19 +331,19 @@
 
   // ── Splash & Security Handling ──
   async function startPresentation() {
-    if (!DEV_MODE) {
-      try {
-        const { data: { session } } = await supabaseVerify.auth.getSession();
-        if (!session) {
-          window.location.href = "./login";
-          return;
-        }
-      } catch (e) {
+    // Secondary click verification to check for token dropouts on device wake
+    try {
+      const { data: { session } } = await supabaseVerify.auth.getSession();
+      if (!session) {
         window.location.href = "./login";
         return;
       }
+    } catch (e) {
+      window.location.href = "./login";
+      return;
     }
 
+    // Handshake complete. Display interactive layout viewports.
     document.getElementById('splash').style.display = 'none';
     
     try {
@@ -379,7 +359,7 @@
     }
     
     checkOrientation();
-    loadPDF();
+    loadPDF(); // Heavy file stream buffers safely now
   }
 
   // ── Stream Local Protected PDF Asset ──
@@ -390,6 +370,7 @@
     
     try {
       const response = await fetch(STORAGE_CONFIG.file);
+      
       if (!response.ok) {
         throw new Error(`Asset pipeline connection drop: ${response.status}`);
       }
@@ -404,13 +385,16 @@
         const {done, value} = await reader.read();
         if (done) break;
         
-        chunks.push(value);
+       chunks.push(value);
         receivedLength += value.length;
         
         let pct = Math.floor((receivedLength / contentLength) * 90);
         const totalProgress = 10 + pct;
 
+        // Update the top neon layout line
         bar.style.width = totalProgress + '%';
+
+        // Safe percentage text loader
         loadingMsg.innerHTML = `Loading Assets &bull; <strong>${totalProgress}%</strong>`;
       } 
 
@@ -440,8 +424,9 @@
   }
 
   function getScale(viewport) {
-    const availW = canvasContainer.clientWidth  - 24;
-    const availH = canvasContainer.clientHeight - 24;
+    const c      = document.getElementById('canvasContainer');
+    const availW = c.clientWidth  - 24;
+    const availH = c.clientHeight - 24;
     if (zoomMode === 'page-fit')   return Math.min(availW / viewport.width, availH / viewport.height);
     if (zoomMode === 'page-width') return availW / viewport.width;
     return parseFloat(zoomMode);
@@ -453,7 +438,7 @@
 
     pdfDoc.getPage(num).then(page => {
       const dpr      = Math.min(window.devicePixelRatio || 1, 3);
-      const QUALITY  = Math.max(dpr, 2.5);
+      const QUALITY  = dpr >= 2 ? dpr : 2.0;
       const base     = page.getViewport({ scale: 1.0 });
       const scale    = getScale(base);
       const viewport = page.getViewport({ scale: scale * QUALITY });
@@ -472,7 +457,7 @@
   }
 
   function buildAnnotationLayer(page, viewport, dpr) {
-    dpr = dpr || 2.5;
+    dpr = dpr || 2.0;
     annLayer.innerHTML = '';
     annLayer.style.width  = (viewport.width  / dpr) + 'px';
     annLayer.style.height = (viewport.height / dpr) + 'px';
@@ -508,7 +493,6 @@
           const dest = ann.dest;
           a.addEventListener('click', e => {
             e.preventDefault(); e.stopPropagation();
-            if (wasDragged) return;
             resolveAndNavigate(dest);
           });
         } else if (ann.action) {
@@ -516,7 +500,6 @@
           const action = ann.action;
           a.addEventListener('click', e => {
             e.preventDefault(); e.stopPropagation();
-            if (wasDragged) return;
             handleNamedAction(action);
           });
         } else {
@@ -562,178 +545,11 @@
     if (!pdfDoc) return;
     num = Math.max(1, Math.min(num, pageCount));
     pageNum = num;
-    resetZoom(false);
     renderPage(num);
   }
 
   function updateUI() {}
 
-  // ── Touch Pinch-to-Zoom, Panning & Double-Tap Reset ──
-  let zoomScale      = 1;
-  let panX           = 0;
-  let panY           = 0;
-  const MIN_ZOOM     = 1;
-  const MAX_ZOOM     = 4;
-
-  let isPinching     = false;
-  let isPanning      = false;
-  let wasDragged     = false;
-  let startDist      = 0;
-  let startScale     = 1;
-  let startPanX      = 0;
-  let startPanY      = 0;
-  let startTouchX    = 0;
-  let startTouchY    = 0;
-  let lastTapTime    = 0;
-  let lastTapX       = 0;
-  let lastTapY       = 0;
-
-  function clampPan() {
-    if (zoomScale <= 1) {
-      panX = 0;
-      panY = 0;
-      return;
-    }
-    const baseW = pageWrapper.offsetWidth;
-    const baseH = pageWrapper.offsetHeight;
-    const viewW = canvasContainer.clientWidth;
-    const viewH = canvasContainer.clientHeight;
-
-    const maxPanX = Math.max(0, (baseW * zoomScale - viewW) / 2 + 24);
-    const maxPanY = Math.max(0, (baseH * zoomScale - viewH) / 2 + 24);
-
-    panX = Math.max(-maxPanX, Math.min(maxPanX, panX));
-    panY = Math.max(-maxPanY, Math.min(maxPanY, panY));
-  }
-
-  function applyTransform(animate = false) {
-    if (animate) {
-      pageWrapper.classList.add('smooth-reset');
-    } else {
-      pageWrapper.classList.remove('smooth-reset');
-    }
-    clampPan();
-    pageWrapper.style.transform = `translate3d(${panX}px, ${panY}px, 0) scale(${zoomScale})`;
-  }
-
-  function resetZoom(animate = true) {
-    zoomScale = 1;
-    panX = 0;
-    panY = 0;
-    applyTransform(animate);
-  }
-
-  function getTouchDistance(t1, t2) {
-    return Math.hypot(t2.clientX - t1.clientX, t2.clientY - t1.clientY);
-  }
-
-  function getTouchMidpoint(t1, t2) {
-    const rect = canvasContainer.getBoundingClientRect();
-    return {
-      x: (t1.clientX + t2.clientX) / 2 - (rect.left + rect.width / 2),
-      y: (t1.clientY + t2.clientY) / 2 - (rect.top + rect.height / 2)
-    };
-  }
-
-  canvasContainer.addEventListener('touchstart', (e) => {
-    if (e.touches.length === 2) {
-      isPinching  = true;
-      isPanning   = false;
-      wasDragged  = true;
-      startDist   = getTouchDistance(e.touches[0], e.touches[1]);
-      startScale  = zoomScale;
-      startPanX   = panX;
-      startPanY   = panY;
-      const mid   = getTouchMidpoint(e.touches[0], e.touches[1]);
-      startTouchX = mid.x;
-      startTouchY = mid.y;
-    } else if (e.touches.length === 1) {
-      wasDragged  = false;
-      startTouchX = e.touches[0].clientX;
-      startTouchY = e.touches[0].clientY;
-      startPanX   = panX;
-      startPanY   = panY;
-      if (zoomScale > 1) {
-        isPanning = true;
-      }
-    }
-  }, { passive: true });
-
-  canvasContainer.addEventListener('touchmove', (e) => {
-    if (isPinching && e.touches.length === 2) {
-      e.preventDefault();
-      const dist     = getTouchDistance(e.touches[0], e.touches[1]);
-      const mid      = getTouchMidpoint(e.touches[0], e.touches[1]);
-      const newScale = Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, startScale * (dist / startDist)));
-      const ratio    = newScale / startScale;
-
-      panX = mid.x - (startTouchX - startPanX) * ratio;
-      panY = mid.y - (startTouchY - startPanY) * ratio;
-      zoomScale = newScale;
-      applyTransform(false);
-    } else if (isPanning && e.touches.length === 1 && zoomScale > 1) {
-      const dx = e.touches[0].clientX - startTouchX;
-      const dy = e.touches[0].clientY - startTouchY;
-      if (Math.hypot(dx, dy) > 6) {
-        wasDragged = true;
-        e.preventDefault();
-        panX = startPanX + dx;
-        panY = startPanY + dy;
-        applyTransform(false);
-      }
-    }
-  }, { passive: false });
-
-  canvasContainer.addEventListener('touchend', (e) => {
-    if (isPinching && e.touches.length < 2) {
-      isPinching = false;
-      if (zoomScale <= 1.05) {
-        resetZoom(true);
-      } else if (e.touches.length === 1) {
-        isPanning   = true;
-        startTouchX = e.touches[0].clientX;
-        startTouchY = e.touches[0].clientY;
-        startPanX   = panX;
-        startPanY   = panY;
-      }
-      return;
-    }
-
-    if (e.touches.length === 0) {
-      isPanning = false;
-
-      if (!wasDragged && e.changedTouches.length === 1) {
-        const now  = Date.now();
-        const tapX = e.changedTouches[0].clientX;
-        const tapY = e.changedTouches[0].clientY;
-        const dist = Math.hypot(tapX - lastTapX, tapY - lastTapY);
-
-        if (now - lastTapTime < 300 && dist < 35) {
-          e.preventDefault();
-          if (zoomScale > 1.05) {
-            resetZoom(true);
-          } else {
-            const rect   = canvasContainer.getBoundingClientRect();
-            const focalX = tapX - (rect.left + rect.width / 2);
-            const focalY = tapY - (rect.top + rect.height / 2);
-            zoomScale = 2.2;
-            panX = -focalX * (zoomScale - 1);
-            panY = -focalY * (zoomScale - 1);
-            applyTransform(true);
-          }
-          lastTapTime = 0;
-          return;
-        }
-        lastTapTime = now;
-        lastTapX    = tapX;
-        lastTapY    = tapY;
-      }
-
-      setTimeout(() => { wasDragged = false; }, 50);
-    }
-  });
-
-  // ── Fullscreen & Orientation ──
   function toggleFS() {
     if (!document.fullscreenElement && !document.webkitFullscreenElement) {
       const el = document.documentElement;
@@ -746,7 +562,7 @@
   const syncFsBtn = () => {
     document.getElementById('fsBtn').textContent =
       (document.fullscreenElement || document.webkitFullscreenElement) ? '✕ Exit Fullscreen' : '⛶ Fullscreen';
-    setTimeout(() => { resetZoom(false); renderPage(pageNum); }, 300);
+    setTimeout(() => renderPage(pageNum), 300);
   };
   document.addEventListener('fullscreenchange', syncFsBtn);
   document.addEventListener('webkitfullscreenchange', syncFsBtn);
@@ -755,13 +571,7 @@
     const o = document.getElementById('rotateOverlay');
     window.innerHeight > window.innerWidth ? o.classList.add('show') : o.classList.remove('show');
   }
-  window.addEventListener('resize', () => {
-    checkOrientation();
-    if (pdfDoc) {
-      resetZoom(false);
-      renderPage(pageNum);
-    }
-  });
+  window.addEventListener('resize', () => { checkOrientation(); if (pdfDoc) renderPage(pageNum); });
   window.addEventListener('orientationchange', () => setTimeout(checkOrientation, 300));
 
   // ── Quotes System ──
